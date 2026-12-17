@@ -19,9 +19,9 @@ Build a reliable, privacy-conscious counselling practice website and management 
 
 ## SEO and GEO engineering rules
 - Every indexable public route needs unique title, description, canonical URL, one clear H1, semantic headings and substantial visible content.
-- Keep public content crawlable. Consider prerendering/SSR for public routes; dashboard/authenticated routes must remain protected and noindex.
+- Use Next.js App Router server rendering or static generation for public content. Core page copy, navigation and links must exist in rendered HTML. Dashboard/authenticated routes must be protected and noindex.
 - Maintain sitemap.xml and robots.txt. Never include private routes, client data, booking tokens or internal search URLs in the sitemap.
-- Add accurate Open Graph metadata and validated JSON-LD based on visible, verified facts only.
+- Use the Next.js Metadata API for unique route metadata, canonical URLs and Open Graph. Maintain app/sitemap.ts and app/robots.ts. Add validated JSON-LD based on visible, verified facts only.
 - Appropriate schema types may include Organization, ProfessionalService, Person, WebSite, WebPage, BreadcrumbList and Article. Do not use unsupported medical schema claims or fabricated reviews/ratings.
 - Use descriptive internal links, breadcrumbs, image alt text and accessible link names.
 - Optimise Core Web Vitals: image dimensions, modern formats, responsive delivery, limited JavaScript, lazy loading below the fold and no unnecessary animation.
