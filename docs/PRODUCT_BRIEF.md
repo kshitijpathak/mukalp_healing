@@ -30,10 +30,10 @@ Build Mukalp Healing as a therapist-led counselling practice platform: a public,
 - Reports: bookings, revenue, cancellations/no-shows, new/returning clients and utilisation using minimised/aggregated data.
 
 ## Suggested architecture
-- Frontend: React + TypeScript + Vite, Tailwind CSS, accessible reusable UI components, React Router.
+- Frontend: Next.js App Router + React + TypeScript, Tailwind CSS and accessible reusable UI components. Prefer Server Components for public content and metadata; use client components only for genuinely interactive experiences.
 - Backend MVP: Supabase PostgreSQL, Supabase Auth, RLS and server-side Edge Functions for privileged workflows.
 - Payments: Razorpay (subject to merchant onboarding and current integration requirements).
-- Hosting: static frontend hosting such as Cloudflare Pages or Vercel; verify current pricing, region, privacy and operational requirements before production.
+- Hosting: choose a Next.js-compatible production host after a deployment proof-of-concept. Evaluate Vercel and Cloudflare Workers (Cloudflare currently documents vinext as its recommended Next.js path) for compatibility, cost, operational maturity and region/privacy requirements. Do not assume a static Pages deployment supports the required server features.
 - Database: organisation-aware schema, even when initially one practice and one therapist.
 - Store timestamps in UTC; configure practice timezone explicitly (initially Asia/Kolkata, subject to confirmation).
 - Keep development and production projects/environment variables separate.
@@ -57,19 +57,19 @@ Organisations, profiles, roles, therapists, clients, services, availability rule
 
 ## SEO and GEO requirements from day one
 GEO means Generative Engine Optimisation / AI-answer discoverability, alongside conventional search optimisation.
-- Use crawlable semantic HTML and meaningful server-rendered/prerendered public content where suitable. Do not assume a purely client-rendered SPA will be optimal for indexing.
+- Use Next.js App Router with server-rendered or statically generated public content. Keep core text, navigation and links present in rendered HTML. Use client-side JavaScript only where interaction requires it.
 - Give every indexable public route a unique, accurate title, meta description, canonical URL, H1 and useful visible copy.
 - Use descriptive URLs, breadcrumbs and consistent internal links.
 - Generate XML sitemap and robots.txt; exclude dashboards, auth routes, booking tokens, private/client routes and query-based private content.
 - Add Open Graph and social metadata.
-- Add accurate JSON-LD structured data only where supported by visible content: Organization/ProfessionalService as appropriate, Person for therapist, WebSite, WebPage, BreadcrumbList, Article for authored resources. Validate schema; never fabricate aggregate ratings, reviews, credentials, medical claims or availability.
+- Use Next.js metadata APIs, metadataBase, route-specific metadata, sitemap.ts and robots.ts. Add accurate JSON-LD only where supported by visible content: Organization, Person for the therapist, WebSite, WebPage, BreadcrumbList and Article. Use LocalBusiness/ProfessionalService only if the public practice details genuinely support it. Validate schema; never fabricate ratings, reviews, credentials, medical claims or availability.
 - NAP/contact/location details must be consistent where a public practice address is genuinely provided. Do not publish a private home address.
 - Each service page should have distinct, useful content describing audience, format, process, fees/duration where confirmed, suitability and booking steps.
 - Resource articles should identify the author/reviewer accurately, show dates where useful, cite reputable sources for health claims and avoid diagnosis/treatment promises.
 - Use descriptive alt text for informative images; decorative imagery gets empty alt.
 - Optimise images (responsive sizes, modern formats, compression, dimensions), fonts and scripts; lazy-load below-fold media; avoid layout shifts.
 - Accessibility: keyboard support, visible focus, labels, contrast, reduced motion and clear error states.
-- Add Search Console/Bing Webmaster verification after domain control is available; monitor indexing, Core Web Vitals, crawl errors and search queries.
+- Add Google Search Console and Bing Webmaster Tools verification after domain control is available; submit the sitemap and monitor indexing, Core Web Vitals, crawl errors and search queries.
 - GEO: provide clear entity identity, therapist credentials (verified), service definitions, location/service area (confirmed), contact channels, author information, FAQs and factual, quotable explanations. Maintain consistency across website and legitimate business profiles.
 - Do not create mass-produced thin pages, fake FAQs, doorway location pages, keyword stuffing or fabricated citations/reviews.
 - Future AI SEO workflow must be human-reviewed, source-grounded and auditable. AI may suggest topic clusters, content briefs, schema checks, broken-link checks, metadata gaps and performance summaries. It must not autonomously publish medical/mental-health claims, alter credentials, fabricate evidence or create location pages without approval.
