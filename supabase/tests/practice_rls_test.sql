@@ -259,6 +259,7 @@ select throws_ok(
     )
   $test$,
   '23P01',
+  'conflicting key value violates exclusion constraint "appointments_no_overlapping_reservations"',
   'the database rejects overlapping reservations for the same therapist'
 );
 
