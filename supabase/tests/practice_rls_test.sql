@@ -142,6 +142,7 @@ select throws_ok(
     )
   $$,
   '42501',
+  'new row violates row-level security policy for table "organization_memberships"',
   'an admin cannot grant an owner role to another user'
 );
 
@@ -256,7 +257,7 @@ select throws_ok(
       '2030-01-08 09:30:00+00', '2030-01-08 10:20:00+00',
       'requested', now(), 'test-v1'
     )
-  $$,
+  $test$,
   '23P01',
   'the database rejects overlapping reservations for the same therapist'
 );
