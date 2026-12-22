@@ -137,7 +137,7 @@ create or replace function public.set_appointment_reservation_window()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $$
 begin
   new.reservation_starts_at :=
     new.starts_at - make_interval(mins => new.buffer_before_minutes::integer);
@@ -145,7 +145,7 @@ begin
     new.ends_at + make_interval(mins => new.buffer_after_minutes::integer);
   return new;
 end;
-$;
+$$;
 
 create trigger z_set_appointment_reservation_window
 before insert or update
