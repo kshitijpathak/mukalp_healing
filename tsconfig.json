@@ -25,7 +25,9 @@
     "src/app/**/*.tsx",
     "src/components/public-site-*.tsx",
     "src/components/page-shell.tsx",
-    "src/lib/site.ts"
+    "src/lib/site.ts",
+    "src/lib/supabase/**/*.ts",
+    "src/proxy.ts"
   ],
   "exclude": ["node_modules", "vite.config.ts", "src/main.tsx", "src/App.tsx"]
 }
