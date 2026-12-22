@@ -520,6 +520,50 @@ alter table public.appointments
   add constraint appointments_held_requires_expiry
   check (status <> 'held' or hold_expires_at is not null);
 
+-- Materialise buffer-adjusted appointment boundaries as ordinary columns.
+-- The exclusion index can now use an immutable tstzrange over stored values.
+alter table public.appointments
+  add column if not exists reservation_starts_at timestamptz,
+  add column if not exists reservation_ends_at timestamptz;
+
+update public.appointments
+set
+  reservation_starts_at = starts_at - make_interval(mins => buffer_before_minutes::integer),
+  reservation_ends_at = ends_at + make_interval(mins => buffer_after_minutes::integer);
+
+alter table public.appointments
+  alter column reservation_starts_at set not null,
+  alter column reservation_ends_at set not null;
+
+alter table public.appointments
+  add constraint appointments_reservation_window_check
+  check (reservation_ends_at > reservation_starts_at);
+
+-- The snapshot trigger is named earlier alphabetically and populates ends_at and
+-- buffers first; this trigger then computes the final reservation boundaries.
+drop trigger if exists z_set_appointment_reservation_window on public.appointments;
+drop trigger if exists set_appointment_reservation_window on public.appointments;
+drop function if exists public.set_appointment_reservation_window();
+
+create or replace function private.set_appointment_reservation_window()
+returns trigger
+language plpgsql
+set search_path = ''
+as $function$
+begin
+  new.reservation_starts_at :=
+    new.starts_at - make_interval(mins => new.buffer_before_minutes::integer);
+  new.reservation_ends_at :=
+    new.ends_at + make_interval(mins => new.buffer_after_minutes::integer);
+  return new;
+end;
+$function$;
+
+create trigger z_set_appointment_reservation_window
+before insert or update of starts_at, ends_at, buffer_before_minutes, buffer_after_minutes
+on public.appointments
+for each row execute function private.set_appointment_reservation_window();
+
 -- Rebuild the overlap guard so active holds reserve their slots too.
 do $$
 declare
@@ -544,11 +588,7 @@ alter table public.appointments
   exclude using gist (
     organization_id extensions.gist_uuid_ops with =,
     therapist_user_id extensions.gist_uuid_ops with =,
-    tstzrange(
-      starts_at - (buffer_before_minutes * interval '1 minute'),
-      ends_at + (buffer_after_minutes * interval '1 minute'),
-      '[)'
-    ) with &&
+    tstzrange(reservation_starts_at, reservation_ends_at, '[)') with &&
   )
   where (status in ('held', 'requested', 'confirmed'));
 
@@ -600,6 +640,7 @@ revoke all on function private.set_updated_at() from public, anon, authenticated
 revoke all on function private.handle_new_user() from public, anon, authenticated, service_role;
 revoke all on function private.prevent_last_active_owner_removal() from public, anon, authenticated, service_role;
 revoke all on function private.populate_appointment_service_snapshot() from public, anon, authenticated, service_role;
+revoke all on function private.set_appointment_reservation_window() from public, anon, authenticated, service_role;
 revoke all on function private.expire_appointment_holds(uuid) from public, anon, authenticated, service_role;
 
 grant execute on function private.is_org_member(uuid) to authenticated;

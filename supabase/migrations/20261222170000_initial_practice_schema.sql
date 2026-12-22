@@ -103,6 +103,9 @@ create table public.appointments (
   ends_at timestamptz not null,
   buffer_before_minutes smallint not null default 0 check (buffer_before_minutes between 0 and 120),
   buffer_after_minutes smallint not null default 0 check (buffer_after_minutes between 0 and 120),
+  -- Precomputed boundaries keep the GiST exclusion expression immutable.
+  reservation_starts_at timestamptz not null,
+  reservation_ends_at timestamptz not null,
   status text not null default 'requested'
     check (status in ('requested', 'confirmed', 'cancelled', 'completed', 'no_show')),
   source text not null default 'website' check (source in ('website', 'admin')),
@@ -112,6 +115,7 @@ create table public.appointments (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   check (ends_at > starts_at),
+  check (reservation_ends_at > reservation_starts_at),
   check (client_email is not null or client_phone is not null),
   foreign key (organization_id, service_id)
     references public.services (organization_id, id)
@@ -124,13 +128,29 @@ create table public.appointments (
   exclude using gist (
     organization_id extensions.gist_uuid_ops with =,
     therapist_user_id extensions.gist_uuid_ops with =,
-    tstzrange(
-      starts_at - (buffer_before_minutes * interval '1 minute'),
-      ends_at + (buffer_after_minutes * interval '1 minute'),
-      '[)'
-    ) with &&
+    tstzrange(reservation_starts_at, reservation_ends_at, '[)') with &&
   ) where (status in ('requested', 'confirmed'))
 );
+
+-- Timestamp arithmetic runs in a trigger, not in the index expression.
+create or replace function public.set_appointment_reservation_window()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+begin
+  new.reservation_starts_at :=
+    new.starts_at - make_interval(mins => new.buffer_before_minutes::integer);
+  new.reservation_ends_at :=
+    new.ends_at + make_interval(mins => new.buffer_after_minutes::integer);
+  return new;
+end;
+$;
+
+create trigger z_set_appointment_reservation_window
+before insert or update of starts_at, ends_at, buffer_before_minutes, buffer_after_minutes
+on public.appointments
+for each row execute function public.set_appointment_reservation_window();
 
 create index services_public_listing_idx
   on public.services (organization_id, display_order)
@@ -295,6 +315,7 @@ grant update (status, starts_at, ends_at) on public.appointments to authenticate
 
 revoke all on function public.set_updated_at() from public, anon, authenticated;
 revoke all on function public.handle_new_user() from public, anon, authenticated;
+revoke all on function public.set_appointment_reservation_window() from public, anon, authenticated;
 revoke all on function public.is_org_member(uuid) from public, anon, authenticated;
 revoke all on function public.is_org_admin(uuid) from public, anon, authenticated;
 revoke all on function public.is_org_therapist(uuid) from public, anon, authenticated;

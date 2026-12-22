@@ -47,7 +47,7 @@ npx supabase start
 npx supabase test db
 ```
 
-The pgTAP tests check public service visibility, appointment privacy, therapist scoping, owner-only role administration, protection of the final owner, automatic appointment snapshots, historical price preservation and overlap prevention.
+The pgTAP tests check public service visibility, appointment privacy, therapist scoping, owner-only role administration, protection of the final owner, automatic appointment snapshots, historical price preservation, buffer-aware reservation windows and overlap prevention.
 
 These tests run in transactions and roll back their fixture data. They should be run against the local database before linking/pushing changes to the cloud project.
 

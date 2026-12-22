@@ -4,7 +4,7 @@ create extension if not exists pgtap with schema extensions;
 
 set local search_path = public, extensions;
 
-select plan(15);
+select plan(16);
 
 -- Deterministic test identities. Supabase's auth.users trigger creates profiles.
 insert into auth.users (id, email) values
@@ -184,6 +184,10 @@ select throws_ok(
   'the database prevents removal of the final active owner'
 );
 
+update public.services
+set buffer_after_minutes = 10
+where id = '30000000-0000-4000-8000-000000000001';
+
 insert into public.appointments (
   id, organization_id, service_id, therapist_user_id,
   client_name, client_email, session_mode, starts_at, ends_at,
@@ -211,6 +215,16 @@ select results_eq(
   $test$,
   array['Public Session:50:1000.00:INR:3000']::text[],
   'new appointments automatically snapshot service details and calculate duration'
+);
+
+select results_eq(
+  $test$
+    select extract(epoch from (reservation_ends_at - reservation_starts_at))::integer::text
+    from public.appointments
+    where id = '40000000-0000-4000-8000-000000000003'
+  $test$,
+  array['3600']::text[],
+  'the reservation window includes the ten-minute service buffer'
 );
 
 update public.services
