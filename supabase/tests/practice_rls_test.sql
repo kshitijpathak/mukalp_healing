@@ -173,12 +173,12 @@ select is_empty(
 reset role;
 
 select throws_ok(
-  $
+  $test$
     update public.organization_memberships
     set is_active = false
     where organization_id = '20000000-0000-4000-8000-000000000001'
       and user_id = '10000000-0000-4000-8000-000000000001'
-  $,
+  $test$,
   '23514',
   'An organisation must retain at least one active owner.',
   'the database prevents removal of the final active owner'
@@ -200,7 +200,7 @@ values (
 );
 
 select results_eq(
-  $
+  $test$
     select service_name_snapshot || ':' ||
       duration_minutes::text || ':' ||
       price_amount::text || ':' ||
@@ -208,7 +208,7 @@ select results_eq(
       extract(epoch from (ends_at - starts_at))::integer::text
     from public.appointments
     where id = '40000000-0000-4000-8000-000000000003'
-  $,
+  $test$,
   array['Public Session:50:1000.00:INR:3000']::text[],
   'new appointments automatically snapshot service details and calculate duration'
 );
@@ -218,17 +218,17 @@ set price_amount = 2500
 where id = '30000000-0000-4000-8000-000000000001';
 
 select results_eq(
-  $
+  $test$
     select price_amount::text
     from public.appointments
     where id = '40000000-0000-4000-8000-000000000003'
-  $,
+  $test$,
   array['1000.00']::text[],
   'later service price changes do not rewrite historical appointment prices'
 );
 
 select throws_ok(
-  $
+  $test$
     insert into public.appointments (
       organization_id, service_id, therapist_user_id,
       client_name, client_email, session_mode, starts_at, ends_at,

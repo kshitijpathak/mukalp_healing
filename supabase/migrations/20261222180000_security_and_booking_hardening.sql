@@ -421,7 +421,7 @@ create or replace function private.populate_appointment_service_snapshot()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $function$
 declare
   service_row record;
   service_changed boolean := false;
@@ -481,7 +481,7 @@ begin
 
   return new;
 end;
-$;
+$function$;
 
 drop trigger if exists set_appointments_service_snapshot on public.appointments;
 create trigger set_appointments_service_snapshot
@@ -599,6 +599,7 @@ revoke all on function private.is_org_therapist(uuid) from public, anon, authent
 revoke all on function private.set_updated_at() from public, anon, authenticated, service_role;
 revoke all on function private.handle_new_user() from public, anon, authenticated, service_role;
 revoke all on function private.prevent_last_active_owner_removal() from public, anon, authenticated, service_role;
+revoke all on function private.populate_appointment_service_snapshot() from public, anon, authenticated, service_role;
 revoke all on function private.expire_appointment_holds(uuid) from public, anon, authenticated, service_role;
 
 grant execute on function private.is_org_member(uuid) to authenticated;
