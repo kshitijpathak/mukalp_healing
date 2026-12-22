@@ -14,7 +14,7 @@ This project keeps database changes in SQL migrations under `supabase/migrations
 
 ## 2. Apply the migrations
 
-From the repository root, initialize the Supabase CLI if `supabase/config.toml` does not exist yet:
+From the repository root, initialize the Supabase CLI if `supabase/config.jsonc` does not exist yet:
 
 ```powershell
 npx supabase init
