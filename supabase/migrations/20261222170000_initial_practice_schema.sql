@@ -148,7 +148,7 @@ end;
 $;
 
 create trigger z_set_appointment_reservation_window
-before insert or update of starts_at, ends_at, buffer_before_minutes, buffer_after_minutes
+before insert or update
 on public.appointments
 for each row execute function public.set_appointment_reservation_window();
 
