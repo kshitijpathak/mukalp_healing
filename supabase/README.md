@@ -47,7 +47,7 @@ npx supabase start
 npx supabase test db
 ```
 
-The pgTAP tests check that public visitors only see bookable services, appointment data is not publicly readable, therapists see only assigned appointments, admins cannot elevate their roles, and overlapping appointments are rejected.
+The pgTAP tests check public service visibility, appointment privacy, therapist scoping, owner-only role administration, protection of the final owner, automatic appointment snapshots, historical price preservation and overlap prevention.
 
 These tests run in transactions and roll back their fixture data. They should be run against the local database before linking/pushing changes to the cloud project.
 
@@ -126,7 +126,7 @@ Appointment rows intentionally do not contain clinical notes, diagnoses or prese
 `20261222180000_security_and_booking_hardening.sql`:
 - Moves RLS authorization helpers and trigger functions into a non-exposed `private` schema.
 - Restricts membership creation and role changes to owners, blocks self-promotion, and protects the last active owner.
-- Adds service-name, duration, price and currency snapshots to appointments.
+- Automatically snapshots service name, duration, price and currency on new appointments; later catalogue edits do not change historical booking prices.
 - Adds temporary slot-hold and expiry fields. The server booking workflow must expire stale holds before checking availability or creating a new hold.
 - Adds a server-only function for expiring stale holds.
 

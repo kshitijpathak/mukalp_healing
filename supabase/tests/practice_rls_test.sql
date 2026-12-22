@@ -2,7 +2,9 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(12);
+set local search_path = public, extensions;
+
+select plan(15);
 
 -- Deterministic test identities. Supabase's auth.users trigger creates profiles.
 insert into auth.users (id, email) values
@@ -171,7 +173,62 @@ select is_empty(
 reset role;
 
 select throws_ok(
-  $$
+  $
+    update public.organization_memberships
+    set is_active = false
+    where organization_id = '20000000-0000-4000-8000-000000000001'
+      and user_id = '10000000-0000-4000-8000-000000000001'
+  $,
+  '23514',
+  'An organisation must retain at least one active owner.',
+  'the database prevents removal of the final active owner'
+);
+
+insert into public.appointments (
+  id, organization_id, service_id, therapist_user_id,
+  client_name, client_email, session_mode, starts_at, ends_at,
+  status, consented_at, consent_policy_version
+)
+values (
+  '40000000-0000-4000-8000-000000000003',
+  '20000000-0000-4000-8000-000000000001',
+  '30000000-0000-4000-8000-000000000001',
+  '10000000-0000-4000-8000-000000000003',
+  'Snapshot Client', 'snapshot@mukalp.test', 'online',
+  '2030-01-08 11:00:00+00', '2030-01-08 11:01:00+00',
+  'requested', now(), 'test-v1'
+);
+
+select results_eq(
+  $
+    select service_name_snapshot || ':' ||
+      duration_minutes::text || ':' ||
+      price_amount::text || ':' ||
+      currency || ':' ||
+      extract(epoch from (ends_at - starts_at))::integer::text
+    from public.appointments
+    where id = '40000000-0000-4000-8000-000000000003'
+  $,
+  array['Public Session:50:1000.00:INR:3000']::text[],
+  'new appointments automatically snapshot service details and calculate duration'
+);
+
+update public.services
+set price_amount = 2500
+where id = '30000000-0000-4000-8000-000000000001';
+
+select results_eq(
+  $
+    select price_amount::text
+    from public.appointments
+    where id = '40000000-0000-4000-8000-000000000003'
+  $,
+  array['1000.00']::text[],
+  'later service price changes do not rewrite historical appointment prices'
+);
+
+select throws_ok(
+  $
     insert into public.appointments (
       organization_id, service_id, therapist_user_id,
       client_name, client_email, session_mode, starts_at, ends_at,

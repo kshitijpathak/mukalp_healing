@@ -208,6 +208,10 @@ with check (
 revoke update on table public.organization_memberships from authenticated;
 grant update (role, is_active) on table public.organization_memberships to authenticated;
 
+-- The snapshot trigger, not the browser, calculates appointment end times.
+revoke update on table public.appointments from authenticated;
+grant update (status, starts_at) on table public.appointments to authenticated;
+
 -- Replace references to the old public helper functions with private functions.
 drop policy if exists organizations_select_member on public.organizations;
 create policy organizations_select_member
@@ -393,6 +397,97 @@ comment on column public.appointments.price_amount is
   'Agreed price copied at booking time; NULL is allowed for legacy/unpriced records.';
 comment on column public.appointments.currency is
   'ISO 4217 currency snapshot copied at booking time.';
+
+-- Backfill service details for appointments created before this migration.
+-- For historic rows, this uses the current catalogue because no older price snapshot
+-- exists to reconstruct the exact price charged at the time.
+update public.appointments as appointment
+set
+  service_name_snapshot = service.name,
+  duration_minutes = service.duration_minutes,
+  price_amount = service.price_amount,
+  currency = service.currency
+from public.services as service
+where service.id = appointment.service_id
+  and service.organization_id = appointment.organization_id;
+
+alter table public.appointments
+  alter column service_name_snapshot set not null,
+  alter column duration_minutes set not null;
+
+-- Automatically preserve the service terms used when the booking is created.
+-- Rescheduling recalculates its end from the saved duration, not a later catalogue edit.
+create or replace function private.populate_appointment_service_snapshot()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+declare
+  service_row record;
+  service_changed boolean := false;
+begin
+  if tg_op = 'INSERT' then
+    service_changed := true;
+  else
+    service_changed :=
+      new.service_id is distinct from old.service_id
+      or new.organization_id is distinct from old.organization_id;
+  end if;
+
+  if service_changed then
+    select
+      service.name,
+      service.session_mode,
+      service.duration_minutes,
+      service.price_amount,
+      service.currency,
+      service.buffer_before_minutes,
+      service.buffer_after_minutes,
+      service.is_active,
+      service.is_publicly_bookable
+    into service_row
+    from public.services as service
+    where service.id = new.service_id
+      and service.organization_id = new.organization_id
+    for share;
+
+    if not found then
+      raise exception 'The selected service does not belong to this practice.'
+        using errcode = '23503';
+    end if;
+
+    if new.source = 'website'
+       and (not service_row.is_active or not service_row.is_publicly_bookable) then
+      raise exception 'This service is not currently available for online booking.'
+        using errcode = '23514';
+    end if;
+
+    if service_row.session_mode <> 'both'
+       and service_row.session_mode <> new.session_mode then
+      raise exception 'The selected session mode is not supported by this service.'
+        using errcode = '23514';
+    end if;
+
+    new.service_name_snapshot := service_row.name;
+    new.duration_minutes := service_row.duration_minutes;
+    new.price_amount := service_row.price_amount;
+    new.currency := service_row.currency;
+    new.buffer_before_minutes := service_row.buffer_before_minutes;
+    new.buffer_after_minutes := service_row.buffer_after_minutes;
+    new.ends_at := new.starts_at + make_interval(mins => service_row.duration_minutes);
+  elsif tg_op = 'UPDATE' and new.starts_at is distinct from old.starts_at then
+    new.ends_at := new.starts_at + make_interval(mins => old.duration_minutes);
+  end if;
+
+  return new;
+end;
+$;
+
+drop trigger if exists set_appointments_service_snapshot on public.appointments;
+create trigger set_appointments_service_snapshot
+before insert or update of service_id, organization_id, starts_at
+on public.appointments
+for each row execute function private.populate_appointment_service_snapshot();
 
 -- A held slot temporarily reserves the time while a client completes booking.
 alter table public.appointments
