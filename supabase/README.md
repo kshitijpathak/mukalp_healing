@@ -12,15 +12,15 @@ This project keeps database changes in SQL migrations under `supabase/migrations
    - Publishable key (the key beginning with `sb_publishable_`)
 5. Keep this as a development/test project. Do not put real counselling notes, diagnoses or clinical records in this MVP database.
 
-## 2. Apply the migration
+## 2. Apply the migrations
 
-From the repository root, open a terminal. If the Supabase CLI has not been initialized in this repo yet, run:
+From the repository root, initialize the Supabase CLI if `supabase/config.toml` does not exist yet:
 
 ```powershell
 npx supabase init
 ```
 
-This creates `supabase/config.toml`. Do not run it again if that file already exists.
+This creates local Supabase configuration. Do not run it again if the config file already exists.
 
 Then authenticate and link the local repository to the development project:
 
@@ -28,15 +28,30 @@ Then authenticate and link the local repository to the development project:
 npx supabase login
 npx supabase link --project-ref YOUR_PROJECT_REF
 npx supabase db push --dry-run
+```
+
+Review the dry-run output before applying migrations:
+
+```powershell
 npx supabase db push
 ```
 
-The project ref is the identifier in the Supabase Dashboard URL:
-`https://supabase.com/dashboard/project/YOUR_PROJECT_REF`.
+The migrations create the application tables, indexes, triggers, overlap constraint, Row Level Security policies, private authorization helpers, booking-hold fields and price snapshots.
 
-Review the dry-run output before running the final `db push`. The migration creates the initial tables, indexes, triggers, overlap constraint and Row Level Security policies.
+## 3. Run database security tests before pushing
 
-## 3. Create the first owner account
+Start the local Supabase stack (Docker Desktop must be running):
+
+```powershell
+npx supabase start
+npx supabase test db
+```
+
+The pgTAP tests check that public visitors only see bookable services, appointment data is not publicly readable, therapists see only assigned appointments, admins cannot elevate their roles, and overlapping appointments are rejected.
+
+These tests run in transactions and roll back their fixture data. They should be run against the local database before linking/pushing changes to the cloud project.
+
+## 4. Create the first owner account
 
 Do not enable unrestricted public sign-up for the therapist dashboard.
 
@@ -57,15 +72,15 @@ on conflict (organization_id, user_id)
 do update set role = 'owner', is_active = true;
 ```
 
-The database trigger creates the matching basic profile automatically when the Auth user is created. The membership row grants owner-level access within this organisation.
+The database trigger creates the matching basic profile automatically when the Auth user is created. The membership row grants owner-level access within this organisation. This bootstrap SQL is intended for the Supabase SQL Editor, not for public website code.
 
-## 4. Add services and availability
+## 5. Add services and availability
 
 Use the Supabase Table Editor to add services only after the practice confirms their exact names, format, duration and price. Set `is_publicly_bookable = true` only when a service is ready to appear on the public booking page.
 
-Add weekly availability rules for the owner/therapist. `day_of_week` uses PostgreSQL/JavaScript numbering: 0 = Sunday, 1 = Monday, ... 6 = Saturday. Times are interpreted in the organisation's configured timezone by the application; appointment instants are stored as UTC `timestamptz`.
+Add weekly availability rules for the owner/therapist. `day_of_week` uses PostgreSQL numbering: 0 = Sunday, 1 = Monday, ... 6 = Saturday. Times are interpreted in the organisation's configured timezone by the application; appointment instants are stored as UTC `timestamptz`.
 
-## 5. Configure Next.js locally
+## 6. Configure Next.js locally
 
 In the project root, copy `.env.example` to `.env.local` and fill in the values:
 
@@ -88,7 +103,8 @@ The `.env.local` file is ignored by Git. Never commit it.
 
 - The Supabase **publishable key** is designed for browser use. It is safe only when Row Level Security and grants are correctly configured.
 - Never put a Supabase secret key or legacy `service_role` key in a `NEXT_PUBLIC_*` variable or browser code.
-- We are deliberately not adding a service-role client yet. Public appointment creation will be implemented as a validated server-side operation with atomic slot checks.
+- A server-only service-role key will be needed only for carefully scoped administrative server workflows. It must remain outside the browser bundle and outside Git.
+- Public appointment creation will be implemented as a validated server-side operation with atomic slot checks.
 - Do not add Supabase credentials to Vercel until we decide which Supabase project belongs to Preview and which belongs to Production. Never point the live site at a throwaway development database.
 
 ## Initial tables
@@ -103,4 +119,15 @@ The `.env.local` file is ignored by Git. Never commit it.
 | `availability_exceptions` | Blocked time or extra availability |
 | `appointments` | Administrative booking and client contact data |
 
-Appointment rows intentionally do not contain clinical notes, diagnoses or presenting concerns. Public users cannot read appointment records or insert directly into the table. The exclusion constraint prevents overlapping requested/confirmed appointments for the same therapist, including configured service buffers.
+Appointment rows intentionally do not contain clinical notes, diagnoses or presenting concerns. Public users cannot read appointment records or insert directly into the table. The exclusion constraint prevents overlapping held/requested/confirmed appointments for the same therapist, including configured service buffers.
+
+## Follow-up migration
+
+`20261222180000_security_and_booking_hardening.sql`:
+- Moves RLS authorization helpers and trigger functions into a non-exposed `private` schema.
+- Restricts membership creation and role changes to owners, blocks self-promotion, and protects the last active owner.
+- Adds service-name, duration, price and currency snapshots to appointments.
+- Adds temporary slot-hold and expiry fields. The server booking workflow must expire stale holds before checking availability or creating a new hold.
+- Adds a server-only function for expiring stale holds.
+
+The database schema is only the foundation. Availability calculations and the atomic public booking operation will be implemented and tested in the Next.js booking feature before real bookings are accepted.

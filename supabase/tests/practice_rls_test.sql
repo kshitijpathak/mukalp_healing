@@ -1,0 +1,195 @@
+begin;
+
+create extension if not exists pgtap with schema extensions;
+
+select plan(12);
+
+-- Deterministic test identities. Supabase's auth.users trigger creates profiles.
+insert into auth.users (id, email) values
+  ('10000000-0000-4000-8000-000000000001', 'owner@mukalp.test'),
+  ('10000000-0000-4000-8000-000000000002', 'admin@mukalp.test'),
+  ('10000000-0000-4000-8000-000000000003', 'therapist-one@mukalp.test'),
+  ('10000000-0000-4000-8000-000000000004', 'therapist-two@mukalp.test'),
+  ('10000000-0000-4000-8000-000000000005', 'outside-user@mukalp.test');
+
+insert into public.organizations (id, name, slug)
+values ('20000000-0000-4000-8000-000000000001', 'Mukalp Test Practice', 'mukalp-test-practice');
+
+insert into public.organization_memberships (organization_id, user_id, role)
+values
+  ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'owner'),
+  ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002', 'admin'),
+  ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000003', 'therapist'),
+  ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000004', 'therapist');
+
+insert into public.services (
+  id, organization_id, name, slug, session_mode, duration_minutes,
+  price_amount, currency, is_active, is_publicly_bookable
+)
+values
+  ('30000000-0000-4000-8000-000000000001',
+   '20000000-0000-4000-8000-000000000001',
+   'Public Session', 'public-session', 'both', 50, 1000, 'INR', true, true),
+  ('30000000-0000-4000-8000-000000000002',
+   '20000000-0000-4000-8000-000000000001',
+   'Draft Session', 'draft-session', 'online', 50, 1200, 'INR', true, false);
+
+insert into public.appointments (
+  id, organization_id, service_id, therapist_user_id,
+  client_name, client_email, session_mode, starts_at, ends_at,
+  status, consented_at, consent_policy_version,
+  service_name_snapshot, duration_minutes, price_amount, currency
+)
+values
+  ('40000000-0000-4000-8000-000000000001',
+   '20000000-0000-4000-8000-000000000001',
+   '30000000-0000-4000-8000-000000000001',
+   '10000000-0000-4000-8000-000000000003',
+   'Test Client One', 'client-one@mukalp.test', 'online',
+   '2030-01-08 09:00:00+00', '2030-01-08 09:50:00+00',
+   'requested', now(), 'test-v1',
+   'Public Session', 50, 1000, 'INR'),
+  ('40000000-0000-4000-8000-000000000002',
+   '20000000-0000-4000-8000-000000000001',
+   '30000000-0000-4000-8000-000000000001',
+   '10000000-0000-4000-8000-000000000004',
+   'Test Client Two', 'client-two@mukalp.test', 'online',
+   '2030-01-08 09:00:00+00', '2030-01-08 09:50:00+00',
+   'confirmed', now(), 'test-v1',
+   'Public Session', 50, 1000, 'INR');
+
+-- RLS is enabled on every application table.
+select ok(
+  (
+    select bool_and(c.relrowsecurity)
+    from pg_class as c
+    join pg_namespace as n on n.oid = c.relnamespace
+    where n.nspname = 'public'
+      and c.relname = any(array[
+        'organizations', 'profiles', 'organization_memberships', 'services',
+        'availability_rules', 'availability_exceptions', 'appointments'
+      ])
+  ),
+  'RLS is enabled on all application tables'
+);
+
+select ok(
+  not has_table_privilege('anon', 'public.appointments', 'SELECT'),
+  'anonymous visitors have no SELECT privilege on appointments'
+);
+
+select ok(
+  has_table_privilege('anon', 'public.services', 'SELECT'),
+  'anonymous visitors can query the services listing'
+);
+
+set local role anon;
+
+select results_eq(
+  $$select name::text from public.services order by name$$,
+  array['Public Session']::text[],
+  'anonymous visitors see only publicly bookable services'
+);
+
+reset role;
+
+select ok(
+  not exists (
+    select 1
+    from pg_proc as p
+    join pg_namespace as n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname in ('is_org_member', 'is_org_admin', 'is_org_owner', 'is_org_therapist')
+  ),
+  'authorization helper functions are not exposed in the public schema'
+);
+
+select ok(
+  not has_function_privilege('anon', 'public.expire_appointment_holds(uuid)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.expire_appointment_holds(uuid)', 'EXECUTE'),
+  'only the server-side service role can expire booking holds'
+);
+
+set local role authenticated;
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000002';
+
+select results_eq(
+  $$select count(*)::bigint from public.appointments$$,
+  array[2::bigint],
+  'an organisation admin can see all appointments in their practice'
+);
+
+select is_empty(
+  $$
+    update public.organization_memberships
+    set role = 'owner'
+    where organization_id = '20000000-0000-4000-8000-000000000001'
+      and user_id = '10000000-0000-4000-8000-000000000002'
+    returning role
+  $$,
+  'an admin cannot promote themselves to owner'
+);
+
+select throws_ok(
+  $$
+    insert into public.organization_memberships (organization_id, user_id, role)
+    values (
+      '20000000-0000-4000-8000-000000000001',
+      '10000000-0000-4000-8000-000000000005',
+      'owner'
+    )
+  $$,
+  '42501',
+  'an admin cannot grant an owner role to another user'
+);
+
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000003';
+
+select results_eq(
+  $$select count(*)::bigint from public.appointments$$,
+  array[1::bigint],
+  'a therapist can see only appointments assigned to them'
+);
+
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000001';
+
+select is_empty(
+  $$
+    update public.organization_memberships
+    set role = 'admin'
+    where organization_id = '20000000-0000-4000-8000-000000000001'
+      and user_id = '10000000-0000-4000-8000-000000000001'
+    returning role
+  $$,
+  'an owner cannot accidentally demote their own account through the membership UI'
+);
+
+reset role;
+
+select throws_ok(
+  $$
+    insert into public.appointments (
+      organization_id, service_id, therapist_user_id,
+      client_name, client_email, session_mode, starts_at, ends_at,
+      status, consented_at, consent_policy_version
+    )
+    values (
+      '20000000-0000-4000-8000-000000000001',
+      '30000000-0000-4000-8000-000000000001',
+      '10000000-0000-4000-8000-000000000003',
+      'Overlapping Client', 'overlap@mukalp.test', 'online',
+      '2030-01-08 09:30:00+00', '2030-01-08 10:20:00+00',
+      'requested', now(), 'test-v1'
+    )
+  $$,
+  '23P01',
+  'the database rejects overlapping reservations for the same therapist'
+);
+
+select * from finish();
+
+rollback;
