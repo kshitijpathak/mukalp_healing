@@ -4,7 +4,7 @@ create extension if not exists pgtap with schema extensions;
 
 set local search_path = public, extensions;
 
-select plan(16);
+select plan(22);
 
 -- Deterministic test identities. Supabase's auth.users trigger creates profiles.
 insert into auth.users (id, email) values
@@ -95,6 +95,17 @@ select results_eq(
 
 reset role;
 
+set local role authenticated;
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000002';
+select lives_ok($$insert into public.services (organization_id,name,slug,session_mode,duration_minutes,is_active,is_publicly_bookable) values ('20000000-0000-4000-8000-000000000001','Admin Test Service','admin-test-service','online',45,true,false)$$, 'an admin can create a private service');
+select lives_ok($$update public.services set description = 'Updated description', is_publicly_bookable = true where slug = 'admin-test-service'$$, 'an admin can edit service details and visibility');
+select is((select description from public.services where slug = 'admin-test-service'), 'Updated description'::text, 'service description persists');
+select lives_ok($$update public.services set is_active = false where slug = 'admin-test-service'$$, 'an admin can deactivate a service');
+reset role;
+set local role anon;
+select is_empty($$select id from public.services where slug = 'admin-test-service'$$, 'anonymous visitors cannot see an inactive service');
+reset role;
+
 select ok(
   not exists (
     select 1
@@ -132,6 +143,11 @@ select is_empty(
   'an admin cannot promote themselves to owner'
 );
 
+select lives_ok(
+  $$insert into public.services (organization_id, name, slug, session_mode, duration_minutes) values ('20000000-0000-4000-8000-000000000001', 'Admin Navigation Check', 'admin-navigation-check', 'online', 45)$$,
+  'admin can perform service management actions'
+);
+
 select throws_ok(
   $$
     insert into public.organization_memberships (organization_id, user_id, role)
@@ -149,6 +165,12 @@ select throws_ok(
 reset role;
 set local role authenticated;
 set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000003';
+
+select throws_ok(
+  $$insert into public.services (organization_id, name, slug, session_mode, duration_minutes) values ('20000000-0000-4000-8000-000000000001', 'Therapist Navigation Check', 'therapist-navigation-check', 'online', 45)$$,
+  '42501', 'new row violates row-level security policy for table "services"',
+  'therapist cannot perform admin-only service management actions'
+);
 
 select results_eq(
   $$select count(*)::bigint from public.appointments$$,

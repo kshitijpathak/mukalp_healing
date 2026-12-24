@@ -1,6 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { hasPracticeRole } from "@/lib/auth";
+import { AccountMenu } from "@/components/account-menu";
 
 const links = [
   { href: "/about", label: "About" },
@@ -10,7 +12,15 @@ const links = [
   { href: "/contact", label: "Contact" },
 ];
 
-export function PublicSiteHeader() {
+export async function PublicSiteHeader() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  let authenticatedMember = false;
+  if (user) {
+    const { data: membership } = await supabase.from("organization_memberships").select("role,is_active,organizations!inner(is_active)").eq("user_id", user.id).eq("organizations.slug", "mukalp-healing").maybeSingle();
+    const organization = membership?.organizations as unknown as { is_active: boolean } | null;
+    authenticatedMember = Boolean(membership && hasPracticeRole(membership.role, membership.is_active) && organization?.is_active);
+  }
   return (
     <header className="site-header">
       <div className="site-header__inner">
@@ -29,9 +39,7 @@ export function PublicSiteHeader() {
             <Link key={link.href} href={link.href}>{link.label}</Link>
           ))}
         </nav>
-        <Link className="button button--small header-book" href="/book">
-          Book a session <ArrowUpRight size={16} aria-hidden="true" />
-        </Link>
+        <AccountMenu authenticated={authenticatedMember} />
         <details className="mobile-nav">
           <summary aria-label="Open navigation menu"><span /><span /></summary>
           <nav aria-label="Mobile navigation">

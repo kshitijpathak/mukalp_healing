@@ -30,6 +30,8 @@ Build a reliable, privacy-conscious counselling practice website and management 
 - Future AI workflows may audit metadata, links, schema, content freshness and search analytics. They must produce drafts/recommendations for human approval and maintain a change log.
 
 ## Coding conventions
+- All UI must follow the existing Mukalp Healing design system and reuse existing components and styles. Avoid default browser form styling and unstructured layouts.
+- Build responsive interfaces with clear spacing and hierarchy. Use shared design tokens and existing components, and make hover, focus, keyboard, click and touch interactions accessible.
 - TypeScript strictness; avoid any unless there is a documented reason.
 - Prefer feature-based folders and reusable components.
 - Validate untrusted input at boundaries.
