@@ -3,7 +3,8 @@
 A public counselling and wellbeing website with a roadmap toward a secure practice-management platform.
 
 ## Product and engineering documentation
-- docs/PRODUCT_BRIEF.md
+- docs/PRODUCT_OVERVIEW.md
+- docs/ARCHITECTURE.md
 - docs/SEO_GEO_STRATEGY.md
 - AGENTS.md
 - supabase/README.md

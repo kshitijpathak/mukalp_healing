@@ -1,7 +1,7 @@
 # AGENTS.md — Mukalp Healing
 
 ## Mission
-Build a reliable, privacy-conscious counselling practice website and management platform for Mukalp Healing. Read docs/PRODUCT_BRIEF.md before implementing features. The product brief is the source of truth for scope, architecture, brand and quality expectations.
+Build a reliable, privacy-conscious, multi-tenant counselling practice platform, with Mukalp Healing as its first practice. Before implementing features, read [PRODUCT_OVERVIEW.md](docs/PRODUCT_OVERVIEW.md) and [ARCHITECTURE.md](docs/ARCHITECTURE.md). Follow the product overview for vision, product scope, brand and quality gates, and the architecture document for system principles and tenant isolation. Consult [SEO_GEO_STRATEGY.md](docs/SEO_GEO_STRATEGY.md) for public discovery and content requirements. Keep these documents consistent and update the appropriate source document when decisions change.
 
 ## Non-negotiable rules
 1. Work only on the active feature branch unless explicitly instructed otherwise. Never push directly to main.
