@@ -4,7 +4,7 @@ create extension if not exists pgtap with schema extensions;
 
 set local search_path = public, extensions;
 
-select plan(22);
+select plan(23);
 
 -- Deterministic test identities. Supabase's auth.users trigger creates profiles.
 insert into auth.users (id, email) values

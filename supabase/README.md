@@ -36,7 +36,7 @@ Review the dry-run output before applying migrations:
 npx supabase db push
 ```
 
-The migrations create the application tables, indexes, triggers, overlap constraint, Row Level Security policies, private authorization helpers, booking-hold fields and price snapshots.
+The migrations create the application tables, indexes, triggers, overlap constraints, Row Level Security policies, private authorization helpers, booking-hold fields, price snapshots and calendar integration foundation. Google OAuth and API calls, booking-to-calendar workflows and background workers are not included yet.
 
 ## 3. Run database security tests before pushing
 
@@ -47,7 +47,7 @@ npx supabase start
 npx supabase test db
 ```
 
-The pgTAP tests check public service visibility, appointment privacy, therapist scoping, owner-only role administration, protection of the final owner, automatic appointment snapshots, historical price preservation, buffer-aware reservation windows and overlap prevention.
+The pgTAP tests check public service visibility, appointment privacy, therapist scoping, owner-only role administration, protection of the final owner, automatic appointment snapshots, historical price preservation, buffer-aware reservation windows and overlap prevention. Calendar tests cover tenant-scoped connection/event access, server-only outbox and Vault boundaries, duplicate event mapping rejection, outbox idempotency and recurring availability overlap constraints.
 
 These tests run in transactions and roll back their fixture data. They should be run against the local database before linking/pushing changes to the cloud project.
 
