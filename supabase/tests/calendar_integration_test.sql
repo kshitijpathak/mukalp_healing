@@ -4,7 +4,7 @@ create extension if not exists pgtap with schema extensions;
 
 set local search_path = public, extensions;
 
-select plan(17);
+select plan(18);
 
 insert into auth.users (id, email) values
   ('11000000-0000-4000-8000-000000000001', 'calendar-owner@mukalp.test'),
@@ -90,6 +90,17 @@ select ok(
   and not has_table_privilege('authenticated', 'public.calendar_sync_outbox', 'SELECT')
   and has_table_privilege('service_role', 'public.calendar_sync_outbox', 'SELECT'),
   'only the trusted server role can access outbox rows'
+);
+
+select ok(
+  not has_function_privilege('anon', 'public.save_google_calendar_connection(uuid,uuid,text,text[],text)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.save_google_calendar_connection(uuid,uuid,text,text[],text)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.get_google_calendar_refresh_token(uuid)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.disconnect_google_calendar_connection(uuid)', 'EXECUTE')
+  and has_function_privilege('service_role', 'public.save_google_calendar_connection(uuid,uuid,text,text[],text)', 'EXECUTE')
+  and has_function_privilege('service_role', 'public.get_google_calendar_refresh_token(uuid)', 'EXECUTE')
+  and has_function_privilege('service_role', 'public.disconnect_google_calendar_connection(uuid)', 'EXECUTE'),
+  'Vault lifecycle RPCs are executable only by the server role'
 );
 
 set local role authenticated;

@@ -36,7 +36,7 @@ Review the dry-run output before applying migrations:
 npx supabase db push
 ```
 
-The migrations create the application tables, indexes, triggers, overlap constraints, Row Level Security policies, private authorization helpers, booking-hold fields, price snapshots and calendar integration foundation. Google OAuth and API calls, booking-to-calendar workflows and background workers are not included yet.
+The migrations create the application tables, indexes, triggers, overlap constraints, Row Level Security policies, private authorization helpers, booking-hold fields, price snapshots and calendar integration foundation. Google OAuth connection management is implemented; Google event API calls, appointment-to-outbox wiring and background workers are not included yet.
 
 ## 3. Run database security tests before pushing
 
@@ -98,6 +98,12 @@ npm run dev
 ```
 
 The `.env.local` file is ignored by Git. Never commit it.
+
+## Google Calendar OAuth server credentials
+
+Google OAuth credentials are server-only. Add `SUPABASE_SERVICE_ROLE_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI` and a random `GOOGLE_OAUTH_STATE_SECRET` (at least 32 characters) to `.env.local` and the deployment's server environment. Register the redirect URI exactly as configured; for local development it is `http://localhost:3000/api/calendar/google/callback`. Never add these values to `NEXT_PUBLIC_*` variables or browser code. OAuth refresh tokens are stored in Supabase Vault and accessed through RPCs executable only by `service_role`.
+
+The dashboard Calendar page supports connect, reconnect and disconnect for the current owner/therapist's own primary calendar. The server endpoints support connect at `/api/calendar/google/connect?organizationSlug=...`, reconnect with `&mode=reconnect`, callback at the configured redirect URI, and disconnect through an authenticated server action. OAuth requests `calendar.freebusy` and `calendar.events.owned`, assuming the therapist owns the connected calendar; no calendar-list scope is requested, so the primary calendar is used. Callback validation requires both scopes. Reconnect preserves the existing Vault refresh token if Google omits a replacement.
 
 ## Credential rules
 

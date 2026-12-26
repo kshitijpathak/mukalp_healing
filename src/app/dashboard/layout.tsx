@@ -7,7 +7,7 @@ const nav = [
   { label: "Services", href: "/dashboard/services", roles: ["owner", "admin"] },
   { label: "Packages", roles: ["owner", "admin"] },
   { label: "Availability", roles: ["owner", "admin", "therapist"] },
-  { label: "Calendar", roles: ["owner", "admin", "therapist"] },
+  { label: "Calendar", href: "/dashboard/calendar", roles: ["owner", "admin", "therapist"] },
   { label: "Appointments", roles: ["owner", "admin", "therapist"] },
   { label: "Settings", roles: ["owner", "admin"] },
 ];

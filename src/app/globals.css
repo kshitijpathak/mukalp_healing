@@ -30,10 +30,14 @@ a:focus-visible, summary:focus-visible { outline: 3px solid var(--clay); outline
 .account-menu { position: relative; z-index: 32; }
 .account-menu__trigger { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: var(--paper); color: var(--teal-deep); cursor: pointer; }
 .account-menu__trigger:hover, .account-menu__trigger:focus-visible { border-color: var(--teal); outline: 2px solid rgba(8,121,108,.17); outline-offset: 2px; }
-.account-menu__panel { position: absolute; top: calc(100% + 9px); right: 0; min-width: 172px; display: grid; gap: 2px; padding: 7px; border: 1px solid var(--line); border-radius: 13px; background: var(--paper); box-shadow: 0 14px 36px rgba(30,50,40,.13); }
+.account-menu__panel { position: absolute; top: calc(100% + 9px); right: 0; min-width: 172px; display: grid; gap: 2px; padding: 7px; border: 1px solid var(--line); border-radius: 13px; background: var(--paper); box-shadow: 0 14px 36px rgba(30,50,40,.13); opacity: 0; visibility: hidden; transform: translateY(-7px); transform-origin: top right; transition: opacity .18s ease, transform .18s ease, visibility .18s; }
+.account-menu__panel[data-open="true"] { opacity: 1; visibility: visible; transform: translateY(0); }
 .account-menu__panel a, .account-menu__panel button { width: 100%; display: flex; align-items: center; gap: 9px; padding: 11px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--teal-deep); font: 600 12px var(--sans); text-align: left; text-decoration: none; cursor: pointer; }
 .account-menu__panel a:hover, .account-menu__panel button:hover, .account-menu__panel a:focus-visible, .account-menu__panel button:focus-visible { outline: none; background: var(--sage-pale); }
 .account-menu__panel form { margin: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .account-menu__panel { transition: none; }
+}
 .dashboard-shell { min-height: 72vh; display: grid; grid-template-columns: 244px minmax(0, 1fr); background: var(--ivory); }
 .dashboard-sidebar { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; padding: 28px 18px 22px; border-right: 1px solid var(--line); background: #fffefa; }
 .dashboard-brand { padding: 5px 12px 25px; color: var(--teal-deep); font-family: var(--serif); font-size: 25px; text-decoration: none; }
